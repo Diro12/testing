@@ -1,0 +1,43 @@
+name: Build Android 64-bit Plugin (.so)
+
+env:
+  PLUGIN_NAME: gvar_plugin
+  ANDROID_ABI: arm64-v8a
+  ANDROID_PLATFORM: android-24
+  NDK_VERSION: 27.1.12297006
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [ "main" ]
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Android SDK & NDK
+        uses: android-actions/setup-android@v3
+        with:
+          packages: "platform-tools;platforms;android-34;ndk;${{ env.NDK_VERSION }}"
+
+      - name: Configure & Build .so (64-bit)
+        run: |
+          cmake -S . -B build \
+            -DCMAKE_TOOLCHAIN_FILE=$ANDROID_NDK_HOME/build/cmake/android.toolchain.cmake \
+            -DANDROID_ABI=${{ env.ANDROID_ABI }} \
+            -DANDROID_PLATFORM=${{ env.ANDROID_PLATFORM }}
+          cmake --build build -j$(nproc)
+
+      - name: Collect output .so
+        run: |
+          mkdir -p dist/${{ env.ANDROID_ABI }}
+          cp build/lib${{ env.PLUGIN_NAME }}.so dist/${{ env.ANDROID_ABI }}/
+
+      - name: Upload artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: ${{ env.PLUGIN_NAME }}-${{ env.ANDROID_ABI }}
+          path: dist/
